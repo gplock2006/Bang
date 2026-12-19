@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staub und Blei</title>
+<meta name="claude:search" content="Ein Western-Kartenspiel im Browser mit geheimen Rollen: Marshal, Deputys, Gesetzlose und ein Einzelgänger. Man spielt gegen Computergegner, schießt auf Gegner in Reichweite, weicht mit Deckung aus und rüstet Waffen, Pferd und Hufeisen aus. Gezeichnete Steckbrief-Porträts vor einer Wüste im Abendrot, Spieltisch aus Holz.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rye&family=Barlow+Semi+Condensed:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sky1:#2a1838;--sky2:#b9472c;--sky3:#efa148;--wood:#2e1a10;--wood2:#3f2516;--paper:#f3e3c0;--paper2:#e6cf9f;--ink:#22150c;--light:#f7ead2;--dim:#d7bf98;--red:#c8371e;--blue:#2f5d8a;--brown:#8a5a1f;--slate:#3a3a40;--gold:#f0b84a}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--wood);color:var(--light);font:16px/1.45 "Barlow Semi Condensed",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.rye{font-family:Rye,Georgia,serif;font-weight:400}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn{min-height:44px;padding:8px 16px;border-radius:8px;border:2px solid #f7ead255;background:#ffffff14;font-weight:700}
+.btn:hover{background:#ffffff26}
+.btn.pri{background:var(--red);border-color:#ff9b7d;color:#fff}
+.btn.pri:hover{background:#dc4527}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px max(16px,3vw);background:var(--sky1)}
+.top h1{margin:0;font-size:clamp(28px,4vw,40px);line-height:1.05;color:var(--gold);flex:1 1 auto}
+.top .acts{display:flex;gap:8px}
+
+#scene{position:relative;padding:18px max(16px,3vw) 26px;overflow:hidden;min-height:300px}
+#scene>svg{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.opps{position:relative;z-index:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;max-width:1240px;margin:0 auto}
+.pst{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 10px 12px;background:var(--paper);color:var(--ink);border:0;border-radius:4px;box-shadow:0 8px 18px #0007, inset 0 0 0 3px var(--paper2), inset 0 0 30px #b98a4a55;text-align:center;transform:rotate(var(--r,0deg));transition:transform .15s}
+.pst .wanted{font-family:Rye,serif;font-size:15px;letter-spacing:.02em;color:#6b2a14}
+.pst svg{width:84px;height:84px;border-radius:50%;box-shadow:inset 0 0 0 2px #0003}
+.pst .nm{font-family:Rye,serif;font-weight:400;font-size:16px;line-height:1.1}
+.pst .role{font-size:13px;font-weight:700;color:#5a3a20}
+.pst .meta{font-size:13px;color:#4a3524}
+.pst.turn{box-shadow:0 0 0 4px var(--gold),0 10px 24px #000a, inset 0 0 0 3px var(--paper2)}
+.pst.tg{box-shadow:0 0 0 4px var(--red),0 0 24px #ff5a3aaa, inset 0 0 0 3px var(--paper2);transform:translateY(-4px) rotate(0)}
+.pst.dead{filter:grayscale(1) brightness(.75)}
+.pst.dead::after{content:"";position:absolute;inset:38% 8% auto;height:6px;background:#6b2a14;transform:rotate(-14deg)}
+.pst.hit{animation:hit .5s}
+@keyframes hit{0%,100%{translate:0}25%{translate:-6px}75%{translate:6px}}
+.life{display:flex;gap:3px;justify-content:center;flex-wrap:wrap}
+.life i{width:12px;height:12px;border-radius:50%;background:var(--red);box-shadow:inset 0 -2px 0 #0004}
+.life i.e{background:transparent;box-shadow:inset 0 0 0 2px #8a6a4a}
+.chips{display:flex;flex-wrap:wrap;gap:3px;justify-content:center}
+.chip{font-size:13px;line-height:1.2;padding:2px 6px;border-radius:10px;background:var(--slate);color:#fff}
+.chip.tie{background:var(--red)}
+
+#table{background:repeating-linear-gradient(90deg,var(--wood) 0 90px,var(--wood2) 90px 92px,var(--wood) 92px 180px);border-top:6px solid #1c0f08;padding:16px max(16px,3vw)}
+.tw{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start}
+.piles{display:flex;gap:12px;align-items:flex-start}
+.pile{width:84px;text-align:center;font-size:13px;color:var(--dim)}
+.back{width:84px;height:118px;border-radius:8px;background:repeating-linear-gradient(45deg,#6b2a14 0 6px,#7d3519 6px 12px);border:3px solid var(--paper2);display:grid;place-items:center;font-family:Rye,serif;color:var(--paper);font-size:22px;box-shadow:3px 3px 0 #1a0d06,6px 6px 0 #120904}
+.mini{width:84px;height:118px}
+#log{list-style:none;margin:0;padding:10px 12px;background:#00000040;border-radius:8px;height:142px;overflow-y:auto;font-size:15px}
+#log li{padding:1px 0;border-bottom:1px solid #ffffff10}
+#log li.atk{color:#ffb39c}#log li.hit{color:#ff7d63;font-weight:700}#log li.dead{color:var(--gold);font-weight:700}#log li.good{color:#c9e2ff}
+
+#me{padding:16px max(16px,3vw) 28px;background:var(--wood2)}
+.mw{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:18px}
+.self{display:flex;gap:12px;align-items:flex-start;background:var(--paper);color:var(--ink);border-radius:6px;padding:12px;box-shadow:inset 0 0 30px #b98a4a55}
+.self svg{width:76px;height:76px;flex:none;border-radius:50%}
+.self h2{margin:0;font-size:20px;line-height:1.1}
+.self p{margin:2px 0;font-size:14px}
+.self .rl{display:inline-block;margin:2px 0;padding:2px 8px;border-radius:4px;background:var(--ink);color:var(--paper);font-weight:700;font-size:14px}
+.self.turn{box-shadow:0 0 0 4px var(--gold),inset 0 0 30px #b98a4a55}
+.self.hit{animation:hit .5s}
+.self.dead{filter:grayscale(1)}
+.bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px}
+#hint{flex:1 1 220px;color:var(--dim);font-size:15px}
+.hand{display:flex;flex-wrap:wrap;gap:10px;padding:8px 2px 12px}
+@media(max-width:760px){.hand{flex-wrap:nowrap;overflow-x:auto}}
+.card{flex:none;position:relative;width:118px;height:168px;padding:6px;border-radius:9px;border:0;background:var(--paper);color:var(--ink);display:flex;flex-direction:column;align-items:center;text-align:center;box-shadow:0 4px 0 #0005,inset 0 0 0 4px var(--cc);transition:transform .12s}
+.card:hover{transform:translateY(-6px)}
+.card .cn{font-family:Rye,serif;font-size:14px;line-height:1.1;color:var(--cc);margin-top:2px}
+.card svg{width:58px;height:58px;color:var(--cc);margin:4px 0 2px}
+.card .cd{font-size:13px;line-height:1.15}
+.card.sel{transform:translateY(-12px);box-shadow:0 0 0 4px var(--gold),0 10px 18px #000a,inset 0 0 0 4px var(--cc)}
+.card.no{opacity:.55}
+.card.pick{box-shadow:0 0 0 4px var(--red),inset 0 0 0 4px var(--cc);transform:translateY(-8px)}
+.cat-atk{--cc:#b3261e}.cat-def{--cc:#2f5d8a}.cat-gut{--cc:#8a5a1f}.cat-eq{--cc:#3a3a40}
+.myeq{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+
+#modal{position:fixed;inset:0;background:#0009;display:none;place-items:center;padding:16px;z-index:10}
+#modal.on{display:grid}
+.mp{width:min(560px,100%);max-height:90vh;overflow:auto;background:var(--paper);color:var(--ink);border-radius:8px;padding:20px;box-shadow:0 20px 60px #000c, inset 0 0 0 4px var(--paper2)}
+.mp h2{margin:0 0 8px;font-size:28px;line-height:1.05;color:#6b2a14}
+.mp p,.mp li{font-size:16px}
+.mp .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.mp .btn{border-color:#22150c55;background:#22150c12;color:var(--ink)}
+.mp .btn.pri{background:var(--red);color:#fff;border-color:var(--red)}
+.mp label{display:block;font-weight:700;margin:10px 0 4px}
+.mp select{font:inherit;font-size:16px;min-height:44px;padding:6px 10px;border-radius:6px;border:2px solid #22150c55;background:#fff8ea;color:var(--ink);width:100%}
+.roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:10px}
+.roster div{display:flex;gap:6px;align-items:center;font-size:14px}
+.roster svg{width:40px;height:40px;flex:none;border-radius:50%}
+.win{color:#1d5a2a;font-weight:700}.lose{color:var(--red);font-weight:700}
+
+@media(max-width:760px){.mw,.tw{grid-template-columns:minmax(0,1fr)}.card{width:100px;height:150px}.card svg{width:46px;height:46px}.opps{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}.pst svg{width:66px;height:66px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Staub &amp; Blei</h1>
+  <div class="acts">
+    <button class="btn" id="bRules">Regeln</button>
+    <button class="btn" id="bNew">Neues Spiel</button>
+  </div>
+</header>
+
+<section id="scene" aria-label="Gegner">
+  <svg viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1838"/><stop offset=".55" stop-color="#b9472c"/><stop offset="1" stop-color="#efa148"/></linearGradient>
+      <radialGradient id="sun"><stop offset="0" stop-color="#ffe7a8"/><stop offset=".5" stop-color="#ffc35e"/><stop offset="1" stop-color="#ffc35e" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="1200" height="420" fill="url(#sky)"/>
+    <circle cx="820" cy="300" r="170" fill="url(#sun)"/>
+    <circle cx="820" cy="300" r="62" fill="#ffd98a"/>
+    <path d="M0 300 L90 300 L110 250 L230 250 L250 300 L520 300 L540 270 L600 262 L620 300 L1200 300 V420 H0Z" fill="#a24a52" opacity=".75"/>
+    <path d="M0 330 L300 330 L330 268 L470 268 L500 330 L900 330 L925 282 L1020 276 L1050 330 L1200 330 V420 H0Z" fill="#7a2f32"/>
+    <path d="M0 360 Q300 340 600 356 T1200 350 V420 H0Z" fill="#4e1f1c"/>
+    <path d="M0 392 Q400 372 800 388 T1200 384 V420 H0Z" fill="#2b120d"/>
+    <g fill="#1c0b08">
+      <path d="M140 392 V318 q0-10 9-10 q9 0 9 10 V392Z M158 350 h14 q8 0 8-8 v-18 q0-6 6-6 q6 0 6 6 v22 q0 18-18 18 h-16Z M140 362 h-12 q-14 0-14-14 v-14 q0-6 6-6 q6 0 6 6 v12 q0 4 4 4 h10Z"/>
+      <path d="M1040 390 V330 q0-8 7-8 q7 0 7 8 V390Z M1054 356 h10 q6 0 6-6 v-12 q0-5 5-5 q5 0 5 5 v15 q0 13-13 13 h-13Z"/>
+      <path d="M600 356 v-60 h6 v60Z M586 296 h34 l-4 -26 h-26Z" opacity=".8"/>
+    </g>
+  </svg>
+  <div class="opps" id="opps"></div>
+</section>
+
+<section id="table" aria-label="Spieltisch">
+  <div class="tw">
+    <div class="piles">
+      <div class="pile"><div class="back" id="deck">0</div>Stapel</div>
+      <div class="pile"><div id="disc" class="mini"></div>Ablage</div>
+    </div>
+    <ul id="log" aria-live="polite"></ul>
+  </div>
+</section>
+
+<section id="me" aria-label="Deine Hand">
+  <div class="mw">
+    <div>
+      <div class="self" id="self"></div>
+      <div class="myeq" id="myeq"></div>
+    </div>
+    <div>
+      <div class="bar">
+        <span id="hint"></span>
+        <button class="btn" id="bCancel" hidden>Abbrechen</button>
+        <button class="btn pri" id="bEnd">Zug beenden</button>
+      </div>
+      <div class="hand" id="hand"></div>
+    </div>
+  </div>
+</section>
+
+<div id="modal" role="dialog" aria-modal="true"><div class="mp" id="mp"></div></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- Daten ---------- */
+const C={
+ schuss:{n:'Schuss',cat:'atk',sd:'Ziel in Reichweite verliert 1 Leben.',tg:'range',k:24},
+ deckung:{n:'Deckung',cat:'def',sd:'Nur als Reaktion: weicht einem Schuss aus.',k:13},
+ whiskey:{n:'Whiskey',cat:'gut',sd:'Du erhältst 1 Leben zurück.',k:6},
+ lagerfeuer:{n:'Lagerfeuer',cat:'gut',sd:'Alle Lebenden erhalten 1 Leben.',k:1},
+ kugelhagel:{n:'Kugelhagel',cat:'atk',sd:'Alle anderen: Deckung oder 1 Leben.',k:1},
+ stampede:{n:'Stampede',cat:'atk',sd:'Alle anderen: Schuss abwerfen oder 1 Leben.',k:2},
+ showdown:{n:'Showdown',cat:'atk',sd:'Abwechselnd Schuss abwerfen. Wer nicht kann, verliert 1.',tg:'any',k:3},
+ taschendieb:{n:'Taschendieb',cat:'gut',sd:'Nimm eine Karte von Entfernung 1.',tg:'near',k:4},
+ lasso:{n:'Lasso',cat:'atk',sd:'Ein Spieler deiner Wahl verliert eine Karte.',tg:'cards',k:4},
+ postkutsche:{n:'Postkutsche',cat:'gut',sd:'Ziehe 2 Karten.',k:3},
+ goldfund:{n:'Goldfund',cat:'gut',sd:'Ziehe 3 Karten.',k:1},
+ fesseln:{n:'Fesseln',cat:'atk',sd:'Ziel würfelt: 1–3 setzt aus. Nicht der Marshal.',tg:'tie',k:3},
+ revolver:{n:'Revolver',cat:'eq',slot:'weapon',range:2,val:2,sd:'Waffe: Reichweite 2.',k:3},
+ karabiner:{n:'Karabiner',cat:'eq',slot:'weapon',range:3,val:3,sd:'Waffe: Reichweite 3.',k:2},
+ bueffel:{n:'Büffelflinte',cat:'eq',slot:'weapon',range:5,val:4,sd:'Waffe: Reichweite 5.',k:1},
+ schrot:{n:'Schrotflinte',cat:'eq',slot:'weapon',range:1,val:2.5,sd:'Reichweite 1, beliebig viele Schuss.',k:2},
+ pferd:{n:'Pferd',cat:'eq',slot:'horse',sd:'Andere sehen dich 1 weiter entfernt.',k:2},
+ fernglas:{n:'Fernglas',cat:'eq',slot:'scope',sd:'Du siehst andere 1 näher.',k:2},
+ hufeisen:{n:'Hufeisen',cat:'eq',slot:'charm',sd:'Wirst du beschossen: 5–6 gewürfelt weicht aus.',k:2},
+};
+const PISTOL='<path d="M5 20h38l3-4h12v10H47l-5 5v4h-5l-2 15H22l3-15v-4H5z"/><circle cx="37" cy="26" r="3.5" fill="#f3e3c0"/>';
+const RIFLE='<path d="M2 26h42l4-4h14v7H47l-7 4-11 13h-9l8-13H2z"/>';
+const ICON={
+ schuss:PISTOL, revolver:PISTOL, karabiner:RIFLE, bueffel:RIFLE+'<rect x="10" y="20" width="22" height="3"/>',
+ schrot:'<path d="M2 22h42l4-3h14v6H2zM2 27h42v4l-6 3-10 12h-9l8-12H2z"/>',
+ deckung:'<rect x="15" y="6" width="34" height="52" rx="11"/><path d="M15 21h34M15 43h34" stroke="#f3e3c0" stroke-width="3"/>',
+ whiskey:'<path d="M27 4h10v13c0 4 8 6 8 15v26H19V32c0-9 8-11 8-15z"/><rect x="22" y="36" width="20" height="12" fill="#f3e3c0"/>',
+ lagerfeuer:'<path d="M32 4c7 10 14 15 14 27a14 14 0 0 1-28 0c0-8 6-11 6-18 4 4 6 7 8 11 1-8-2-13 0-20z"/><path d="M10 50l42-8 2 6-42 8zM54 50l-42-8-2 6 42 8z"/>',
+ kugelhagel:'<path d="M10 56V30q4-16 8 0v26zM28 56V24q4-16 8 0v32zM46 56V30q4-16 8 0v26z"/>',
+ stampede:'<path d="M6 10c4 13 12 18 19 18h14c7 0 15-5 19-18-2 15-8 24-14 26v12c0 7-5 12-12 12s-12-5-12-12V36C14 34 8 25 6 10z"/>',
+ showdown:'<circle cx="32" cy="34" r="24" fill="none" stroke="currentColor" stroke-width="6"/><path d="M32 34V16M32 34l9 6" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><rect x="27" y="2" width="10" height="6"/>',
+ taschendieb:'<path d="M24 16h16l-3-9H27zM12 50c0-17 9-30 20-30s20 13 20 30c0 6-9 9-20 9s-20-3-20-9z"/><circle cx="32" cy="42" r="6" fill="#f3e3c0"/>',
+ lasso:'<ellipse cx="30" cy="26" rx="22" ry="14" fill="none" stroke="currentColor" stroke-width="6"/><path d="M40 38c4 8 10 12 18 18" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>',
+ postkutsche:'<circle cx="32" cy="32" r="24" fill="none" stroke="currentColor" stroke-width="6"/><circle cx="32" cy="32" r="6"/><path d="M32 8v48M8 32h48M15 15l34 34M49 15 15 49" stroke="currentColor" stroke-width="3.5"/>',
+ goldfund:'<path d="M8 48l8-14 12 2 6 12-10 8zM30 30l10-14 14 6 2 14-12 6zM34 52l8-10 12 2 2 10-12 4z"/>',
+ fesseln:'<circle cx="20" cy="38" r="13" fill="none" stroke="currentColor" stroke-width="6"/><circle cx="44" cy="38" r="13" fill="none" stroke="currentColor" stroke-width="6"/><path d="M26 16h12v6H26z"/><path d="M28 22l-4 6M36 22l4 6" stroke="currentColor" stroke-width="4"/>',
+ pferd:'<path d="M18 58l4-26q2-18 16-22l6-6 3 7q10 6 9 18l-3 6q-6-3-11 1l-3 22z"/><circle cx="41" cy="20" r="2.5" fill="#f3e3c0"/>',
+ fernglas:'<circle cx="18" cy="40" r="13"/><circle cx="46" cy="40" r="13"/><rect x="12" y="12" width="12" height="20"/><rect x="40" y="12" width="12" height="20"/><rect x="24" y="22" width="16" height="8"/>',
+ hufeisen:'<path d="M17 10v20a15 15 0 0 0 30 0V10" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round"/>',
+};
+const CHARS=[
+ {n:'Rosie Quickdraw',sn:'Rosie',life:4,a:'Darf zwei Schuss pro Zug spielen.',skin:'#f1c6a0',hat:'#7a2e1f',hair:'#c0532b',scarf:'#e0a030',bg:'#e9b66a',long:1},
+ {n:'Old Tom Whitlock',sn:'Old Tom',life:5,a:'Zäh wie Leder: startet mit 5 Leben.',skin:'#e3b48c',hat:'#3b2a20',hair:'#dcd6cc',beard:1,stache:1,bg:'#c98d5a'},
+ {n:'Doc Hargrove',sn:'Doc',life:4,a:'Whiskey heilt bei ihm 2 Leben.',skin:'#f0caa8',hat:'#1f1f22',hair:'#4a3626',stache:1,glasses:1,bg:'#9fb6c9'},
+ {n:'Silent Mae',sn:'Mae',life:3,a:'Zieht zu Zugbeginn 3 statt 2 Karten.',skin:'#c98e62',hat:'#5a4a6b',hair:'#1d1512',scarf:'#8a2433',bg:'#d79a8a',long:1},
+ {n:'Coyote Reyes',sn:'Coyote',life:4,a:'Wird er getroffen, zieht er 1 Karte.',skin:'#b97a50',hat:'#c79a52',hair:'#1b1310',stache:1,wide:1,bg:'#e3c27a'},
+ {n:'Iron Bess',sn:'Bess',life:3,a:'Andere sehen sie 1 weiter entfernt.',skin:'#e8b892',hat:'#6b6b70',hair:'#3a2418',scarf:'#2f5d8a',bg:'#b7a48e',long:1},
+ {n:'Abner Falkenauge',sn:'Abner',life:4,a:'Sieht alle anderen 1 näher.',skin:'#d9a57c',hat:'#5c3b1e',hair:'#7a5a3a',beard:1,bg:'#d7b37a'},
+ {n:'Lucky Lou',sn:'Lou',life:4,a:'Trägt immer ein Hufeisen: 5–6 gewürfelt weicht aus.',skin:'#f3d0b0',hat:'#a8331f',hair:'#e2b347',scarf:'#f3e3c0',bg:'#f0c98a'},
+ {n:'Ma Delgado',sn:'Ma',life:4,a:'Kann einen Schuss als Deckung verwenden.',skin:'#a86f48',hat:'#2e2a26',hair:'#9a9590',scarf:'#c8371e',bg:'#cf9a76',long:1},
+];
+const ROLES={
+ marshal:{n:'Marshal',goal:'Schalte alle Gesetzlosen und den Einzelgänger aus.'},
+ deputy:{n:'Deputy',goal:'Beschütze den Marshal. Ihr gewinnt zusammen.'},
+ outlaw:{n:'Gesetzloser',goal:'Schalte den Marshal aus.'},
+ lone:{n:'Einzelgänger',goal:'Bleib als Letzter übrig – den Marshal zuletzt.'},
+};
+const SETUP={4:['marshal','outlaw','outlaw','lone'],5:['marshal','deputy','outlaw','outlaw','lone'],6:['marshal','deputy','outlaw','outlaw','outlaw','lone'],7:['marshal','deputy','deputy','outlaw','outlaw','outlaw','lone']};
+
+function portrait(ch){
+ const brim=ch.wide?42:31;
+ return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="${ch.bg}"/>
+ <path d="M10 104c4-22 20-30 40-30s36 8 40 30z" fill="#5a3a22"/>
+ ${ch.scarf?`<path d="M34 74h32l-16 18z" fill="${ch.scarf}"/>`:''}
+ <rect x="43" y="64" width="14" height="12" fill="${ch.skin}"/>
+ ${ch.long?`<path d="M30 46q-4 26 6 34h28q10-8 6-34z" fill="${ch.hair}"/>`:`<ellipse cx="32" cy="52" rx="5" ry="9" fill="${ch.hair}"/><ellipse cx="68" cy="52" rx="5" ry="9" fill="${ch.hair}"/>`}
+ <ellipse cx="50" cy="55" rx="17" ry="20" fill="${ch.skin}"/>
+ <path d="M50 75a17 20 0 0 1-17-20h34a17 20 0 0 1-17 20z" fill="#000" opacity=".08"/>
+ <ellipse cx="43" cy="54" rx="2.4" ry="3" fill="#24150c"/><ellipse cx="57" cy="54" rx="2.4" ry="3" fill="#24150c"/>
+ ${ch.glasses?`<g fill="none" stroke="#24150c" stroke-width="1.6"><circle cx="43" cy="54" r="5"/><circle cx="57" cy="54" r="5"/><path d="M48 54h4"/></g>`:''}
+ ${ch.beard?`<path d="M34 58q2 22 16 22t16-22q-6 8-16 8t-16-8z" fill="${ch.hair}"/>`:''}
+ ${ch.stache?`<path d="M40 65q10-6 20 0q-4 3-10 1q-6 2-10-1z" fill="${ch.hair}"/>`:`<path d="M45 66q5 3 10 0" stroke="#7a3a2a" stroke-width="1.8" fill="none" stroke-linecap="round"/>`}
+ <ellipse cx="50" cy="38" rx="${brim}" ry="6" fill="${ch.hat}"/>
+ <path d="M34 38q-2-20 6-24q5 4 10 0q5 4 10 0q8 4 6 24z" fill="${ch.hat}"/>
+ <path d="M34.5 33h31v4h-31z" fill="#000" opacity=".3"/>
+ <ellipse cx="44" cy="22" rx="3" ry="6" fill="#fff" opacity=".12"/>
+ </svg>`;
+}
+function cardHTML(c,cls=''){
+ const d=C[c.t];
+ return `<button class="card cat-${d.cat} ${cls}" data-cid="${c.id}" title="${esc(d.n+': '+d.sd)}"><span class="cn">${d.n}</span><svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true">${ICON[c.t]}</svg><span class="cd">${d.sd}</span></button>`;
+}
+
+/* ---------- Zustand ---------- */
+let G=null, saved=null, epoch=0, resolver=null, askR=null;
+const ui={sel:null,mode:null,picked:new Set(),need:0};
+const ABORT={abort:1}, OVER={over:1};
+const me=()=>G.players.find(p=>p.human);
+const alive=()=>G.players.filter(p=>p.alive);
+const nm=p=>p.human?'Du':CHARS[p.char].sn;
+const D=()=>me().alive?650:220;
+
+async function pause(ms){const e=epoch;await sleep(ms);if(e!==epoch)throw ABORT}
+function waitAction(){const e=epoch;return new Promise(r=>{resolver=r;render()}).then(a=>{if(e!==epoch)throw ABORT;return a})}
+function act(a){if(resolver){const r=resolver;resolver=null;r(a)}}
+function ask(html,btns){const e=epoch;return new Promise(r=>{askR=r;modal(html,btns,true)}).then(v=>{if(e!==epoch)throw ABORT;return v})}
+
+function log(t,c=''){G.log.unshift({t,c});G.log.length=Math.min(G.log.length,80);renderLog()}
+
+function newGame(n){
+ epoch++;
+ if(resolver){const r=resolver;resolver=null;r({type:'abort'})}
+ if(askR){const r=askR;askR=null;r(null)}
+ closeModal();
+ ui.sel=null;ui.mode=null;ui.picked.clear();
+ const roles=shuffle(SETUP[n].slice());
+ const chars=shuffle([...CHARS.keys()]);
+ const deck=[];let id=0;
+ for(const t in C)for(let i=0;i<C[t].k;i++)deck.push({id:id++,t});
+ shuffle(deck);
+ const players=roles.map((role,i)=>{
+  const ch=chars[i];const max=CHARS[ch].life+(role==='marshal'?1:0);
+  return {id:i,char:ch,role,max,life:max,hand:[],eq:{},alive:true,human:i===0,rep:role==='marshal'?50:0,tied:null,revealed:role==='marshal'};
+ });
+ // Sitzreihenfolge mischen, aber Marshal beginnt
+ shuffle(players);
+ players.forEach((p,i)=>p.id=i);
+ G={players,deck,disc:[],cur:players.findIndex(p=>p.role==='marshal'),shots:0,log:[],over:null,turns:0};
+ for(const p of players)draw(p,p.life);
+ log(`Neues Spiel mit ${n} Leuten. Der Marshal beginnt.`);
+ const m=me();
+ log(`Deine Rolle: ${ROLES[m.role].n}. ${ROLES[m.role].goal}`,'good');
+ run();
+}
+
+function draw(p,n){for(let i=0;i<n;i++){if(!G.deck.length){G.deck=shuffle(G.disc);G.disc=[]}if(!G.deck.length)return;p.hand.push(G.deck.pop())}}
+const nextAlive=i=>{const n=G.players.length;let j=i;do{j=(j+1)%n}while(!G.players[j].alive&&j!==i);return j};
+
+function dist(a,b){
+ const al=alive();const i=al.indexOf(a),j=al.indexOf(b);
+ if(i<0||j<0)return 99;
+ let d=Math.abs(i-j);d=Math.min(d,al.length-d);
+ if(b.eq.horse)d++; if(b.char===5)d++;
+ if(a.eq.scope)d--; if(a.char===6)d--;
+ return Math.max(1,d);
+}
+const range=p=>p.eq.weapon?C[p.eq.weapon.t].range:1;
+const shotLimit=p=>p.eq.weapon?.t==='schrot'?99:(p.char===0?2:1);
+const hasCards=o=>o.hand.length||Object.values(o.eq).some(Boolean);
+
+function targets(p,c){
+ const o=alive().filter(x=>x!==p);
+ switch(C[c.t].tg){
+  case 'range':return G.shots>=shotLimit(p)?[]:o.filter(x=>dist(p,x)<=range(p));
+  case 'any':return o;
+  case 'near':return o.filter(x=>dist(p,x)<=1&&hasCards(x));
+  case 'cards':return o.filter(hasCards);
+  case 'tie':return o.filter(x=>x.role!=='marshal'&&!x.tied);
+ }
+ return null;
+}
+function playable(p,c){
+ const d=C[c.t];
+ if(c.t==='deckung')return false;
+ if(d.tg)return targets(p,c).length>0;
+ if(c.t==='whiskey')return p.life<p.max;
+ return true;
+}
+
+function rep(src,t){
+ if(src.role==='marshal'&&!src.human){}
+ if(src.role==='marshal')return;
+ if(t.role==='marshal')src.rep-=4;
+ else if(t.rep<0)src.rep+=2;
+ else if(t.rep>0)src.rep-=2;
+ src.rep=Math.max(-20,Math.min(20,src.rep));
+}
+
+/* ---------- Ablauf ---------- */
+async function run(){
+ const e=epoch;
+ try{
+  while(true){
+   const p=G.players[G.cur];
+   if(p.alive)await turn(p);
+   if(e!==epoch)return;
+   G.cur=nextAlive(G.cur);
+  }
+ }catch(x){
+  if(x===OVER){render();showEnd()}
+  else if(x!==ABORT)console.error(x);
+ }
+}
+
+async function turn(p){
+ G.shots=0;G.turns++;
+ saved=JSON.parse(JSON.stringify(G));
+ render();
+ if(p.tied){
+  const r=1+rnd(6);
+  G.disc.push(p.tied);p.tied=null;
+  log(`${nm(p)}: gefesselt, würfelt ${r}${r<=3?' – setzt aus.':' – befreit!'}`);
+  render();await pause(D()*1.2);
+  if(r<=3)return;
+ }
+ draw(p,p.char===3?3:2);
+ if(p.human)log(`Dein Zug. Du ziehst ${p.char===3?3:2} Karten.`,'good');
+ render();
+ if(p.human)await humanTurn(p);
+ else{await pause(D()*.7);await botTurn(p)}
+}
+
+async function humanTurn(p){
+ ui.sel=null;ui.mode=null;
+ while(p.alive){
+  const a=await waitAction();
+  if(a.type==='end'){
+   const ex=p.hand.length-p.life;
+   if(ex>0){ui.mode='discard';ui.need=ex;ui.picked.clear();ui.sel=null;continue}
+   break;
+  }
+  if(a.type==='discard'){
+   for(const id of a.ids){const i=p.hand.findIndex(c=>c.id===id);if(i>=0)G.disc.push(...p.hand.splice(i,1))}
+   log(`Du wirfst ${a.ids.length} Karte${a.ids.length>1?'n':''} ab.`);
+   ui.mode=null;ui.picked.clear();break;
+  }
+  if(a.type==='play'){
+   const c=p.hand.find(x=>x.id===a.cid);if(!c)continue;
+   ui.sel=null;
+   await play(p,c,a.target!=null?G.players[a.target]:null);
+  }
+ }
+ ui.sel=null;ui.mode=null;render();
+}
+
+async function play(p,c,t){
+ const d=C[c.t];
+ p.hand.splice(p.hand.indexOf(c),1);
+ if(d.slot){
+  const old=p.eq[d.slot];if(old)G.disc.push(old);
+  p.eq[d.slot]=c;
+  log(`${nm(p)}: rüstet ${d.n} aus.`);render();await pause(D());return;
+ }
+ if(c.t==='fesseln'){
+  t.tied=c;rep(p,t);
+  log(`${nm(p)}: Fesseln für ${nm(t)}.`,'atk');render();await pause(D());return;
+ }
+ G.disc.push(c);
+ switch(c.t){
+  case 'schuss':
+   G.shots++;rep(p,t);
+   log(`${nm(p)}: Schuss auf ${nm(t)}.`,'atk');render();await pause(D());
+   if(!(await dodge(t,p,'Schuss')))await hit(t,p);
+   break;
+  case 'whiskey':{
+   const h=p.char===2?2:1;p.life=Math.min(p.max,p.life+h);
+   log(`${nm(p)}: Whiskey, +${h} Leben.`,'good');break;}
+  case 'lagerfeuer':
+   for(const o of alive())o.life=Math.min(o.max,o.life+1);
+   log(`${nm(p)}: Lagerfeuer – alle +1 Leben.`,'good');break;
+  case 'kugelhagel':
+  case 'stampede':{
+   log(`${nm(p)}: ${d.n}!`,'atk');render();await pause(D());
+   let i=p.id;
+   for(let k=0;k<G.players.length-1;k++){
+    i=(i+1)%G.players.length;const o=G.players[i];
+    if(!o.alive)continue;
+    rep(p,o);
+    const ok=c.t==='kugelhagel'?await dodge(o,p,'Kugelhagel'):await give(o,'schuss',p,'Stampede');
+    if(!ok)await hit(o,p);
+   }
+   break;}
+  case 'showdown':{
+   rep(p,t);
+   log(`${nm(p)}: Showdown mit ${nm(t)}!`,'atk');render();await pause(D());
+   let a=t,b=p;
+   while(true){
+    if(await give(a,'schuss',b,'Showdown'))[a,b]=[b,a];
+    else{await hit(a,b);break}
+   }
+   break;}
+  case 'taschendieb':
+  case 'lasso':
+   rep(p,t);await take(p,t,c.t==='taschendieb');break;
+  case 'postkutsche':draw(p,2);log(`${nm(p)}: Postkutsche, 2 Karten.`);break;
+  case 'goldfund':draw(p,3);log(`${nm(p)}: Goldfund, 3 Karten.`);break;
+ }
+ render();await pause(D()*.6);
+}
+
+async function dodge(t,src,what){
+ const n=(t.eq.charm?1:0)+(t.char===7?1:0);
+ for(let i=0;i<n;i++){
+  const r=1+rnd(6);
+  log(`${nm(t)}: Hufeisen-Wurf ${r}${r>=5?' – Glück gehabt!':''}`,r>=5?'good':'');
+  render();await pause(D()*.8);
+  if(r>=5)return true;
+ }
+ const opts=t.hand.filter(x=>x.t==='deckung'||(t.char===8&&x.t==='schuss'));
+ if(!opts.length)return false;
+ const use=opts.find(x=>x.t==='deckung')||opts[0];
+ if(t.human){
+  const v=await ask(`<h2>${esc(what)}!</h2><p><b>${esc(CHARS[src.char].n)}</b> zielt auf dich. Du hast ${opts.length}× ${use.t==='deckung'?'Deckung':'Schuss (als Deckung)'}.</p>`,[{l:'Deckung spielen',v:1,pri:1},{l:'Treffer nehmen',v:0}]);
+  if(!v)return false;
+ }
+ t.hand.splice(t.hand.indexOf(use),1);G.disc.push(use);
+ log(`${nm(t)}: ${C[use.t].n} – ausgewichen.`,'good');render();await pause(D());
+ return true;
+}
+async function give(t,type,src,what){
+ const c=t.hand.find(x=>x.t===type);
+ if(!c){log(`${nm(t)}: kein ${C[type].n} zum Abwerfen.`);return false}
+ if(t.human){
+  const n=t.hand.filter(x=>x.t===type).length;
+  const v=await ask(`<h2>${esc(what)}</h2><p>Wirf einen Schuss ab, sonst verlierst du 1 Leben. Du hast ${n}× Schuss.</p>`,[{l:'Schuss abwerfen',v:1,pri:1},{l:'1 Leben verlieren',v:0}]);
+  if(!v)return false;
+ }
+ t.hand.splice(t.hand.indexOf(c),1);G.disc.push(c);
+ log(`${nm(t)}: wirft Schuss ab.`);render();await pause(D()*.8);
+ return true;
+}
+async function hit(t,src){
+ t.life--;t.flash=1;
+ log(`${nm(t)}: verliert 1 Leben.`,'hit');
+ if(t.char===4&&t.life>0){draw(t,1);log(`${nm(t)}: zieht nach dem Treffer 1 Karte.`)}
+ render();t.flash=0;await pause(D());
+ if(t.life<=0){
+  const w=t.hand.find(x=>x.t==='whiskey');
+  if(w&&alive().length>2){
+   t.hand.splice(t.hand.indexOf(w),1);G.disc.push(w);
+   t.life=t.char===2?2:1;
+   log(`${nm(t)}: rettet sich mit Whiskey!`,'good');render();await pause(D());return;
+  }
+  await die(t,src);
+ }
+}
+async function die(t,k){
+ t.alive=false;t.revealed=true;
+ G.disc.push(...t.hand,...Object.values(t.eq).filter(Boolean));if(t.tied)G.disc.push(t.tied);
+ t.hand=[];t.eq={};t.tied=null;
+ log(`${t.human?'Du bist':CHARS[t.char].n+' ist'} ausgeschieden – ${t.human?'du warst':'war'} ${ROLES[t.role].n}.`,'dead');
+ const w=winner();
+ if(w){G.over=w;throw OVER}
+ if(k&&k.alive&&k!==t){
+  if(t.role==='outlaw'){draw(k,3);log(`${nm(k)}: Kopfgeld! 3 Karten.`,'good')}
+  if(k.role==='marshal'&&t.role==='deputy'){
+   G.disc.push(...k.hand,...Object.values(k.eq).filter(Boolean));k.hand=[];k.eq={};
+   log('Der Marshal hat seinen eigenen Deputy erwischt und verliert alle Karten.','hit');
+  }
+ }
+ if(t.human)log('Das Spiel läuft ohne dich weiter.');
+ render();await pause(D());
+}
+function winner(){
+ const al=alive();const m=G.players.find(p=>p.role==='marshal');
+ if(!m.alive)return al.length===1&&al[0].role==='lone'?'lone':'outlaw';
+ if(!al.some(p=>p.role==='outlaw'||p.role==='lone'))return 'law';
+ return null;
+}
+async function take(p,t,steal){
+ const opts=[];
+ if(t.hand.length)opts.push({l:'Zufällige Handkarte',v:'h'});
+ for(const s in t.eq)if(t.eq[s])opts.push({l:C[t.eq[s].t].n+' (ausgerüstet)',v:s});
+ let v;
+ if(p.human)v=await ask(`<h2>${steal?'Taschendieb':'Lasso'}</h2><p>Welche Karte von ${esc(CHARS[t.char].n)}?</p>`,opts);
+ else v=(opts.find(o=>o.v==='weapon'||o.v==='charm'||o.v==='horse')||opts[0]).v;
+ let c;
+ if(v==='h')c=t.hand.splice(rnd(t.hand.length),1)[0];
+ else{c=t.eq[v];t.eq[v]=null}
+ const seen=v!=='h'||p.human||t.human;
+ const what=seen?C[c.t].n:'eine Handkarte';
+ if(steal){p.hand.push(c);log(`${nm(p)}: Taschendieb, nimmt ${what} von ${nm(t)}.`,'atk')}
+ else{G.disc.push(c);log(`${nm(p)}: Lasso, ${nm(t)} verliert ${what}.`,'atk')}
+}
+
+/* ---------- Computergegner ---------- */
+function want(b,o){
+ if(o===b||!o.alive)return -1;
+ const r=b.role,m=o.role==='marshal';
+ if(r==='marshal'||r==='deputy'){
+  if(m)return -1;
+  if(o.rep<0)return 10-o.rep;
+  return r==='marshal'&&G.turns>alive().length*2&&o.rep===0?1:-1;
+ }
+ if(r==='outlaw'){if(m)return 100;return o.rep>0?5+o.rep:-1}
+ const others=alive().filter(x=>x!==b&&x.role!=='marshal').length;
+ if(m)return others?-1:100;
+ return 5+Math.abs(o.rep)+(o.rep<0?3:0);
+}
+function botPick(p){
+ const H=p.hand,has=t=>H.find(c=>c.t===t);
+ const best=l=>l.map(o=>[o,want(p,o)-o.life*.5]).filter(x=>want(p,x[0])>0).sort((a,b)=>b[1]-a[1])[0]?.[0];
+ for(const c of H){
+  const d=C[c.t];if(!d.slot)continue;const cur=p.eq[d.slot];
+  if(d.slot==='weapon'?(!cur||C[cur.t].val<d.val):!cur)return {card:c};
+ }
+ if(p.life<p.max&&has('whiskey')&&H.length>p.life-1)return {card:has('whiskey')};
+ if(p.life<p.max&&has('lagerfeuer'))return {card:has('lagerfeuer')};
+ for(const t of ['goldfund','postkutsche'])if(has(t))return {card:has(t)};
+ const en=alive().filter(o=>want(p,o)>0);
+ if(!en.length)return null;
+ for(const t of ['kugelhagel','stampede']){
+  const c=has(t);
+  if(c&&(p.role==='outlaw'||p.role==='lone'||en.length>=Math.ceil((alive().length-1)/2)))return {card:c};
+ }
+ for(const k of ['fesseln','lasso','taschendieb','showdown','schuss']){
+  const c=has(k);if(!c)continue;
+  if(k==='showdown'&&H.filter(x=>x.t==='schuss').length<1)continue;
+  const t=best(targets(p,c));if(t)return {card:c,t};
+ }
+ return null;
+}
+function worth(p,c){
+ const d=C[c.t];
+ if(d.slot){const cur=p.eq[d.slot];return cur&&(d.slot!=='weapon'||C[cur.t].val>=d.val)?0:5}
+ return {whiskey:p.life<p.max?9:7,deckung:8,schuss:7,goldfund:6,postkutsche:5,kugelhagel:6,stampede:5,lagerfeuer:4,showdown:4,lasso:4,taschendieb:4,fesseln:3}[c.t]||2;
+}
+async function botTurn(p){
+ for(let g=0;g<25&&p.alive;g++){
+  const mv=botPick(p);if(!mv)break;
+  await play(p,mv.card,mv.t||null);
+ }
+ if(!p.alive)return;
+ let n=0;
+ while(p.hand.length>p.life){
+  const c=p.hand.reduce((a,b)=>worth(p,b)<worth(p,a)?b:a);
+  p.hand.splice(p.hand.indexOf(c),1);G.disc.push(c);n++;
+ }
+ if(n)log(`${nm(p)}: wirft ${n} Karte${n>1?'n':''} ab.`);
+ render();await pause(D()*.5);
+}
+
+/* ---------- Darstellung ---------- */
+function lifeDots(p){let s='';for(let i=0;i<p.max;i++)s+=`<i class="${i<p.life?'':'e'}"></i>`;return `<span class="life" aria-label="${p.life} von ${p.max} Leben">${s}</span>`}
+function eqChips(p){return Object.values(p.eq).filter(Boolean).map(c=>`<span class="chip" title="${esc(C[c.t].sd)}">${C[c.t].n}</span>`).join('')+(p.tied?'<span class="chip tie">Gefesselt</span>':'')}
+function selTargets(){
+ if(!ui.sel)return [];
+ const m=me();const c=m.hand.find(x=>x.id===ui.sel);
+ return c?targets(m,c)||[]:[];
+}
+function render(){
+ if(!G)return;
+ const m=me(),tg=selTargets(),cur=G.players[G.cur];
+ const n=G.players.length,order=[];
+ for(let k=1;k<n;k++)order.push(G.players[(m.id+k)%n]);
+ $('opps').innerHTML=order.map((o,i)=>{
+  const t=tg.includes(o),ch=CHARS[o.char];
+  const rl=o.revealed?ROLES[o.role].n:'Rolle unbekannt';
+  return `<button class="pst ${o.alive?'':'dead'} ${cur===o&&!G.over?'turn':''} ${t?'tg':''} ${o.flash?'hit':''}" style="--r:${[-1.5,1,-.5,1.5,-1,.5][i%6]}deg" data-pid="${o.id}" aria-label="${esc(ch.n)}, ${rl}, ${o.life} Leben${t?', Ziel wählen':''}">
+   <span class="wanted">${o.alive?(o.role==='marshal'?'Marshal':'Gesucht'):'Erledigt'}</span>
+   ${portrait(ch)}
+   <span class="nm">${esc(ch.n)}</span>
+   <span class="role">${rl}</span>
+   ${lifeDots(o)}
+   <span class="meta">${o.alive?`${o.hand.length} Karten · Entfernung ${dist(m,o)}`:'—'}</span>
+   <span class="chips">${eqChips(o)}</span></button>`;
+ }).join('');
+ const ch=CHARS[m.char];
+ $('self').className=`self ${cur===m&&!G.over?'turn':''} ${m.alive?'':'dead'} ${m.flash?'hit':''}`;
+ $('self').innerHTML=`${portrait(ch)}<div><h2>${esc(ch.n)}</h2><span class="rl">${ROLES[m.role].n}</span>${lifeDots(m)}<p>${esc(ROLES[m.role].goal)}</p><p><b>Fähigkeit:</b> ${esc(ch.a)}</p><p>Reichweite ${range(m)} · Schuss pro Zug ${shotLimit(m)>9?'beliebig':shotLimit(m)}</p></div>`;
+ $('myeq').innerHTML=eqChips(m);
+ const myTurn=cur===m&&m.alive&&!G.over&&resolver;
+ $('hand').innerHTML=m.hand.map(c=>{
+  let cls='';
+  if(ui.mode==='discard')cls=ui.picked.has(c.id)?'pick':'';
+  else if(ui.sel===c.id)cls='sel';
+  else if(myTurn&&!playable(m,c))cls='no';
+  return cardHTML(c,cls);
+ }).join('')||'<span style="color:var(--dim)">Keine Karten auf der Hand.</span>';
+ let h;
+ if(G.over)h='Spiel vorbei.';
+ else if(!m.alive)h='Du bist ausgeschieden. Die anderen spielen es aus.';
+ else if(!myTurn)h=`${CHARS[cur.char].n} ist am Zug …`;
+ else if(ui.mode==='discard')h=`Du hast mehr Karten als Leben: wähle ${ui.need} zum Abwerfen (${ui.picked.size}/${ui.need}).`;
+ else if(ui.sel)h=tg.length?'Wähle ein Ziel (rot markiert).':'Kein gültiges Ziel.';
+ else h='Spiele Karten aus oder beende deinen Zug.';
+ $('hint').textContent=h;
+ $('bEnd').textContent=ui.mode==='discard'?'Abwerfen':'Zug beenden';
+ $('bEnd').disabled=!myTurn||(ui.mode==='discard'&&ui.picked.size!==ui.need);
+ $('bCancel').hidden=!(myTurn&&(ui.sel||ui.mode==='discard'));
+ $('deck').textContent=G.deck.length;
+ const top=G.disc[G.disc.length-1];
+ $('disc').innerHTML=top?`<div style="transform:scale(.71);transform-origin:0 0;width:118px;pointer-events:none">${cardHTML(top)}</div>`:'<div class="back" style="background:#0003;box-shadow:none;border-style:dashed"></div>';
+ renderLog();
+}
+function renderLog(){$('log').innerHTML=G.log.map(l=>`<li class="${l.c}">${esc(l.t)}</li>`).join('')}
+
+function modal(html,btns,isAsk){
+ $('mp').innerHTML=html+`<div class="btns">${btns.map((b,i)=>`<button class="btn ${b.pri?'pri':''}" data-i="${i}">${esc(b.l)}</button>`).join('')}</div>`;
+ $('modal').classList.add('on');
+ $('mp').querySelectorAll('.btns button').forEach(b=>b.onclick=()=>{
+  const x=btns[+b.dataset.i];
+  if(x.fn){x.fn();return}
+  closeModal();
+  if(isAsk&&askR){const r=askR;askR=null;r(x.v)}
+ });
+ $('mp').querySelector('.btns button')?.focus();
+}
+function closeModal(){$('modal').classList.remove('on')}
+
+function roster(){return `<div class="roster">${G.players.map(p=>`<div>${portrait(CHARS[p.char])}<span><b>${p.human?'Du':esc(CHARS[p.char].sn)}</b><br>${ROLES[p.role].n}${p.alive?'':' †'}</span></div>`).join('')}</div>`}
+function showEnd(){
+ const m=me(),w=G.over;
+ const team={law:['marshal','deputy'],outlaw:['outlaw'],lone:['lone']}[w];
+ const won=team.includes(m.role);
+ const title={law:'Recht und Ordnung siegen',outlaw:'Die Gesetzlosen übernehmen die Stadt',lone:'Der Einzelgänger reitet allein davon'}[w];
+ log(title+'.','dead');
+ modal(`<h2>${title}</h2><p class="${won?'win':'lose'}">${won?'Du hast gewonnen!':'Du hast verloren.'}</p>${roster()}`,[{l:'Nochmal spielen',pri:1,fn:()=>newGame(G.players.length)},{l:'Andere Spielerzahl',fn:setup},{l:'Schließen',fn:closeModal}]);
+}
+function setup(){
+ const n=G?G.players.length:5;
+ modal(`<h2>Neues Spiel</h2><label for="selN">Spielerzahl (du + Computer)</label><select id="selN">${[4,5,6,7].map(k=>`<option value="${k}" ${k===n?'selected':''}>${k} Spieler – ${SETUP[k].map(r=>ROLES[r].n).join(', ')}</option>`).join('')}</select><p>Rollen und Figuren werden zufällig verteilt.</p>`,
+  [{l:'Los geht’s',pri:1,fn:()=>newGame(+$('selN').value)},{l:'Abbrechen',fn:closeModal}]);
+}
+function rules(){
+ modal(`<h2>So wird gespielt</h2>
+ <p><b>Rollen.</b> Jeder hat eine geheime Rolle, nur der Marshal ist bekannt. Marshal und Deputys wollen alle Gesetzlosen und den Einzelgänger erledigen. Die Gesetzlosen wollen den Marshal erledigen. Der Einzelgänger will als Letzter übrig bleiben.</p>
+ <p><b>Dein Zug.</b> Du ziehst 2 Karten und spielst dann beliebig viele aus, aber nur einen <b>Schuss</b> pro Zug. Am Ende darfst du höchstens so viele Karten halten, wie du Leben hast.</p>
+ <p><b>Entfernung.</b> Gezählt wird über den kürzesten Weg am Tisch. Ohne Waffe reicht dein Schuss 1 weit, Waffen erhöhen das. Pferd und Fernglas verschieben die Entfernung.</p>
+ <p><b>Reaktionen.</b> Wirst du beschossen, kannst du <b>Deckung</b> spielen. Ein <b>Hufeisen</b> gibt dir vorher einen Würfelwurf: 5 oder 6 weicht aus. Fällst du auf 0 Leben, rettet dich ein Whiskey auf der Hand automatisch (solange mehr als zwei leben).</p>
+ <p><b>Belohnung und Strafe.</b> Wer einen Gesetzlosen erledigt, zieht 3 Karten. Erledigt der Marshal einen Deputy, verliert er alle Karten.</p>
+ <p><b>Bedienung.</b> Karte antippen, bei Bedarf ein rot markiertes Ziel antippen. Gegner-Steckbrief antippen zeigt Details.</p>`,[{l:'Verstanden',pri:1,fn:closeModal}]);
+}
+function info(o){
+ const ch=CHARS[o.char];
+ modal(`<h2>${esc(ch.n)}</h2><p><b>Fähigkeit:</b> ${esc(ch.a)}</p><p><b>Rolle:</b> ${o.revealed?ROLES[o.role].n:'unbekannt'} · <b>Leben:</b> ${o.life}/${o.max} · <b>Handkarten:</b> ${o.hand.length}</p><p><b>Ausrüstung:</b> ${Object.values(o.eq).filter(Boolean).map(c=>esc(C[c.t].n+' – '+C[c.t].sd)).join('; ')||'keine'}${o.tied?'; gefesselt':''}</p>`,[{l:'Schließen',pri:1,fn:closeModal}]);
+}
+
+/* ---------- Eingaben ---------- */
+$('hand').addEventListener('click',e=>{
+ const b=e.target.closest('.card');if(!b||!G)return;
+ const m=me(),cid=+b.dataset.cid,c=m.hand.find(x=>x.id===cid);
+ if(!c||G.players[G.cur]!==m||!resolver)return;
+ if(ui.mode==='discard'){
+  if(ui.picked.has(cid))ui.picked.delete(cid);else if(ui.picked.size<ui.need)ui.picked.add(cid);
+  render();return;
+ }
+ if(ui.sel===cid){ui.sel=null;render();return}
+ if(c.t==='deckung'){log('Deckung kannst du nur spielen, wenn auf dich geschossen wird.');return}
+ if(!playable(m,c)){
+  log(c.t==='schuss'&&G.shots>=shotLimit(m)?'Du hast in diesem Zug schon geschossen.':c.t==='whiskey'?'Du hast schon volle Leben.':`${C[c.t].n}: gerade kein gültiges Ziel.`);
+  return;
+ }
+ if(C[c.t].tg){ui.sel=cid;render();return}
+ act({type:'play',cid});
+});
+$('opps').addEventListener('click',e=>{
+ const b=e.target.closest('.pst');if(!b||!G)return;
+ const o=G.players[+b.dataset.pid];
+ if(ui.sel&&selTargets().includes(o)){const cid=ui.sel;ui.sel=null;act({type:'play',cid,target:o.id});return}
+ info(o);
+});
+$('bEnd').onclick=()=>{
+ if(ui.mode==='discard'){if(ui.picked.size===ui.need)act({type:'discard',ids:[...ui.picked]});return}
+ ui.sel=null;act({type:'end'});
+};
+$('bCancel').onclick=()=>{ui.sel=null;ui.mode=null;ui.picked.clear();render()};
+$('bNew').onclick=setup;
+$('bRules').onclick=rules;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('modal').classList.contains('on')&&!askR)closeModal();else if(ui.sel){ui.sel=null;render()}}});
+
+/* ---------- Start / Wiederherstellen ---------- */
+window.claude?.hot?.snapshot?.(()=>saved?{g:saved}:{});
+function start(d){
+ if(d&&d.g&&d.g.players){
+  G=d.g;G.log.unshift({t:'Spiel wiederhergestellt.',c:'good'});
+  ui.sel=null;ui.mode=null;run();
+ }else newGame(5);
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
